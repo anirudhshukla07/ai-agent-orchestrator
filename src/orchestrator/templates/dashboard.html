@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agent Orchestrator Platform - Dashboard</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f5f7ff',
+                            100: '#ebf0ff',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            900: '#1e3a8a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: #0b0f19;
+        }
+        code, pre {
+            font-family: 'JetBrains Mono', monospace;
+        }
+    </style>
+</head>
+<body class="text-slate-100 min-h-screen flex flex-col">
+    <!-- Header -->
+    <header class="border-b border-slate-800 bg-slate-950/80 backdrop-blur-md sticky top-0 z-40 px-6 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+            <div class="h-8 w-8 rounded-lg bg-gradient-to-tr from-blue-500 to-indigo-600 flex items-center justify-center font-bold text-lg text-white shadow-lg shadow-blue-500/20">
+                M
+            </div>
+            <div>
+                <h1 class="text-lg font-bold tracking-tight bg-gradient-to-r from-blue-400 to-indigo-400 bg-clip-text text-transparent">Multiagent Orchestration Engine</h1>
+                <p class="text-xs text-slate-400">RAG Bot Production Pipeline Auditor</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2">
+            <span class="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span class="text-xs font-semibold text-slate-300">Gateway Active</span>
+        </div>
+    </header>
+
+    <!-- Main Workspace Grid -->
+    <div class="flex-1 grid grid-cols-12 overflow-hidden">
+        <!-- Left Panel: Submission & Runs List -->
+        <aside class="col-span-4 border-r border-slate-800 bg-slate-950/50 p-6 flex flex-col gap-6 overflow-y-auto">
+            <!-- Submit Form -->
+            <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 shadow-xl">
+                <h3 class="font-semibold text-sm mb-3 flex items-center gap-2 text-blue-400">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                    Trigger Workflow
+                </h3>
+                <form id="query-form" class="flex flex-col gap-3">
+                    <textarea 
+                        id="query-input" 
+                        rows="3" 
+                        class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-sm text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-transparent placeholder-slate-500 resize-none"
+                        placeholder="Ask RAG bot e.g., What catapults are used on the Fujian Type 003 aircraft carrier?"
+                        required
+                    ></textarea>
+
+                    <button 
+                        type="submit" 
+                        class="w-full py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-sm font-semibold rounded-lg shadow-lg shadow-blue-500/10 transition duration-200 flex items-center justify-center gap-2"
+                    >
+                        <span>Execute DAG Pipeline</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- Runs List -->
+            <div class="flex-1 flex flex-col min-h-0">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="font-semibold text-sm text-slate-400">Execution History</h3>
+                    <button onclick="loadRuns()" class="text-xs text-blue-400 hover:text-blue-300">Refresh</button>
+                </div>
+                <div id="runs-list" class="flex-1 overflow-y-auto flex flex-col gap-2.5 pr-1">
+                    <!-- Dynamic List -->
+                </div>
+            </div>
+        </aside>
+
+        <!-- Right Panel: Visualizer & Details -->
+        <main class="col-span-8 p-6 flex flex-col gap-6 overflow-y-auto">
+            <!-- Simple Tab Navigation -->
+            <div class="flex border-b border-slate-800 gap-6 mb-2">
+                <button 
+                    id="tab-visualizer" 
+                    onclick="switchTab('visualizer')"
+                    class="pb-3 text-sm font-semibold border-b-2 border-blue-500 text-blue-400 transition"
+                >
+                    DAG Visualizer
+                </button>
+                <button 
+                    id="tab-analytics" 
+                    onclick="switchTab('analytics')"
+                    class="pb-3 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition"
+                >
+                    Observability & Analytics
+                </button>
+            </div>
+
+            <!-- Wrapper for Visualizer Content -->
+            <div id="visualizer-content" class="flex flex-col gap-6">
+                <!-- Graph Visualization Panel -->
+                <div class="bg-slate-950 border border-slate-800 rounded-2xl p-6 shadow-xl flex flex-col gap-4 relative overflow-hidden">
+                    <div class="absolute top-0 right-0 h-48 w-48 bg-blue-500/5 rounded-full blur-3xl pointer-events-none"></div>
+                    <div class="flex justify-between items-center border-b border-slate-800/80 pb-4 z-10">
+                        <div>
+                            <h2 id="active-run-name" class="font-bold text-lg text-slate-200">RAG Bot DAG Workflow</h2>
+                            <p id="active-run-id" class="text-xs text-slate-500">Select a run from history to view details</p>
+                        </div>
+                        <div id="active-status-badge" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-900 border border-slate-800 text-slate-400">
+                            IDLE
+
+                    </div>
+                </div>
+
+                <!-- DAG Visual Representation -->
+                <div class="py-10 flex flex-col items-center gap-6 justify-center z-10">
+                    <!-- Step 1 -->
+                    <div id="node-analyzer" class="w-64 border border-slate-800 bg-slate-900/60 rounded-xl p-3.5 flex items-center justify-between transition-all duration-300 shadow-md">
+                        <div class="flex items-center gap-3">
+                            <div class="h-8 w-8 rounded-lg bg-blue-500/10 flex items-center justify-center font-bold text-sm text-blue-400">1</div>
+                            <div>
+                                <h4 class="font-semibold text-sm">Question Analyzer</h4>
+                                <span class="text-[10px] text-slate-500 uppercase">Intent & Trap Check</span>
+                            </div>
+                        </div>
+                        <div class="node-status text-xs font-semibold text-slate-500">Pending</div>
+                    </div>
+
+                    <!-- Arrow 1 -->
+                    <div class="h-6 w-0.5 bg-slate-800 flex items-center justify-center">
+                        <div class="w-2 h-2 rounded-full bg-slate-800"></div>
+                    </div>
+
+                    <!-- Parallel layout for Bypass demonstration -->
+                    <div class="flex gap-12 items-center justify-center">
+                        <!-- Step 2 & 3 Combined (Retrieval Pipeline) -->
+                        <div class="flex flex-col items-center gap-6">
+                            <!-- Step 2 -->
+                            <div id="node-retriever" class="w-64 border border-slate-800 bg-slate-900/60 rounded-xl p-3.5 flex items-center justify-between transition-all duration-300 shadow-md">
+                                <div class="flex items-center gap-3">
+                                    <div class="h-8 w-8 rounded-lg bg-indigo-500/10 flex items-center justify-center font-bold text-sm text-indigo-400">2</div>
+                                    <div>
+                                        <h4 class="font-semibold text-sm">Evidence Retriever</h4>
+                                        <span class="text-[10px] text-slate-500 uppercase">DB Hybrid Search</span>
+                                    </div>
+                                </div>
+                                <div class="node-status text-xs font-semibold text-slate-500">Pending</div>
+                            </div>
+
+                            <!-- Arrow 2 -->
+                            <div class="h-6 w-0.5 bg-slate-800 flex items-center justify-center">
+                                <div class="w-2 h-2 rounded-full bg-slate-800"></div>
+                            </div>
+
+                            <!-- Step 3 -->
+                            <div id="node-refiner" class="w-64 border border-slate-800 bg-slate-900/60 rounded-xl p-3.5 flex items-center justify-between transition-all duration-300 shadow-md">
+                                <div class="flex items-center gap-3">
+                                    <div class="h-8 w-8 rounded-lg bg-purple-500/10 flex items-center justify-center font-bold text-sm text-purple-400">3</div>
+                                    <div>
+                                        <h4 class="font-semibold text-sm">Evidence Refiner</h4>
+                                        <span class="text-[10px] text-slate-500 uppercase">Embedding Line Filter</span>
+                                    </div>
+                                </div>
+                                <div class="node-status text-xs font-semibold text-slate-500">Pending</div>
+                            </div>
+                        </div>
+
+                        <!-- Bypass Track Connector (Visual representation of short-circuit route) -->
+                        <div id="bypass-track" class="border border-dashed border-slate-800 rounded-2xl p-4 flex flex-col items-center justify-center h-48 w-40 text-slate-600 transition-all duration-300 text-center gap-1.5 bg-slate-950/20">
+                            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                            <span class="text-xs font-bold uppercase tracking-wider">Bypass Track</span>
+                            <span class="text-[10px] text-slate-600">Active if Trap Detected</span>
+                        </div>
+                    </div>
+
+                    <!-- Arrow 3 -->
+                    <div class="h-6 w-0.5 bg-slate-800 flex items-center justify-center">
+                        <div class="w-2 h-2 rounded-full bg-slate-800"></div>
+                    </div>
+
+                    <!-- Step 4 -->
+                    <div id="node-generator" class="w-64 border border-slate-800 bg-slate-900/60 rounded-xl p-3.5 flex items-center justify-between transition-all duration-300 shadow-md">
+                        <div class="flex items-center gap-3">
+                            <div class="h-8 w-8 rounded-lg bg-pink-500/10 flex items-center justify-center font-bold text-sm text-pink-400">4</div>
+                            <div>
+                                <h4 class="font-semibold text-sm">Answer Generator</h4>
+                                <span class="text-[10px] text-slate-500 uppercase">vLLM Generation</span>
+                            </div>
+                        </div>
+                        <div class="node-status text-xs font-semibold text-slate-500">Pending</div>
+                    </div>
+
+                    <!-- Arrow 4 -->
+                    <div class="h-6 w-0.5 bg-slate-800 flex items-center justify-center">
+                        <div class="w-2 h-2 rounded-full bg-slate-800"></div>
+                    </div>
+
+                    <!-- Step 5 -->
+                    <div id="node-auditor" class="w-64 border border-slate-800 bg-slate-900/60 rounded-xl p-3.5 flex items-center justify-between transition-all duration-300 shadow-md">
+                        <div class="flex items-center gap-3">
+                            <div class="h-8 w-8 rounded-lg bg-emerald-500/10 flex items-center justify-center font-bold text-sm text-emerald-400">5</div>
+                            <div>
+                                <h4 class="font-semibold text-sm">Groundedness Auditor</h4>
+                                <span class="text-[10px] text-slate-500 uppercase">Fact Claim Audit</span>
+                            </div>
+                        </div>
+                        <div class="node-status text-xs font-semibold text-slate-500">Pending</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Final Response Card -->
+            <div id="final-response-container" class="hidden bg-slate-950 border border-slate-800 rounded-2xl p-6 shadow-xl flex flex-col gap-3">
+                <h3 class="font-semibold text-slate-400 text-sm border-b border-slate-800 pb-3 flex items-center gap-2">
+                    <svg class="h-5 w-5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+                    Final Answer
+                </h3>
+                <div id="final-response-text" class="text-sm text-slate-200 leading-relaxed whitespace-pre-wrap"></div>
+            </div>
+
+            <!-- Ledger Logs & Outputs Panel -->
+            <div class="bg-slate-950 border border-slate-800 rounded-2xl p-6 shadow-xl flex flex-col gap-4">
+                <h3 class="font-semibold text-slate-400 text-sm border-b border-slate-800 pb-3 flex items-center gap-2">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    Ledger Audit Event Log
+                </h3>
+                <div id="event-logs" class="max-h-72 overflow-y-auto flex flex-col gap-3 text-xs pr-1">
+                    <div class="text-slate-500 text-center py-6">Select a run from history to trace event ledger logs.</div>
+                </div>
+            </div>
+        </div> <!-- End of visualizer-content -->
+
+        <!-- Wrapper for Analytics Content (Simple & Clean Layout) -->
+        <div id="analytics-content" class="hidden flex flex-col gap-6">
+            <!-- Metrics Summary Cards -->
+            <div class="grid grid-cols-4 gap-4">
+                <!-- Total Runs -->
+                <div class="bg-slate-900/40 border border-slate-800 rounded-xl p-4 flex flex-col gap-1 relative overflow-hidden">
+                    <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Total Runs</span>
+                    <span id="metric-total-runs" class="text-2xl font-bold text-slate-100">0</span>
+                    <span class="text-[10px] text-slate-500 mt-1">Across all pipelines</span>
+                </div>
+                <!-- Success Rate -->
+                <div class="bg-slate-900/40 border border-slate-800 rounded-xl p-4 flex flex-col gap-1 relative overflow-hidden">
+                    <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Success Rate</span>
+                    <span id="metric-success-rate" class="text-2xl font-bold text-emerald-400">0.0%</span>
+                    <span class="text-[10px] text-slate-500 mt-1"><span id="metric-success-count">0</span> successful runs</span>
+                </div>
+                <!-- Average Latency -->
+                <div class="bg-slate-900/40 border border-slate-800 rounded-xl p-4 flex flex-col gap-1 relative overflow-hidden">
+                    <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Avg Latency</span>
+                    <span id="metric-avg-latency" class="text-2xl font-bold text-blue-400">0.00s</span>
+                    <span class="text-[10px] text-slate-500 mt-1">From start to final output</span>
+                </div>
+                <!-- Total Model Cost -->
+                <div class="bg-slate-900/40 border border-slate-800 rounded-xl p-4 flex flex-col gap-1 relative overflow-hidden">
+                    <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Total Cost</span>
+                    <span id="metric-total-cost" class="text-2xl font-bold text-amber-400">$0.0000</span>
+                    <span class="text-[10px] text-slate-500 mt-1">Estimated LLM costs</span>
+                </div>
+            </div>
+
+            <!-- Performance Grid -->
+            <div class="grid grid-cols-12 gap-6">
+                <!-- Workflows Performance Table -->
+                <div class="col-span-8 bg-slate-900/30 border border-slate-800 rounded-xl p-5 flex flex-col gap-4">
+                    <h4 class="font-semibold text-slate-300 text-sm flex items-center gap-2">
+                        <svg class="h-4 w-4 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2m0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                        Workflow Performance Matrix
+                    </h4>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="border-b border-slate-800 text-slate-500 font-semibold uppercase tracking-wider">
+                                    <th class="py-2.5 px-2">Workflow</th>
+                                    <th class="py-2.5 px-2 text-center">Total Runs</th>
+                                    <th class="py-2.5 px-2 text-center">Success Rate</th>
+                                    <th class="py-2.5 px-2 text-right">Avg Cost</th>
+                                    <th class="py-2.5 px-2 text-right">Avg Latency</th>
+                                </tr>
+                            </thead>
+                            <tbody id="workflows-table-body" class="divide-y divide-slate-800/40 text-slate-300">
+                                <tr>
+                                    <td colspan="5" class="text-center py-6 text-slate-500">No workflow metrics to show.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Error Frequency List -->
+                <div class="col-span-4 bg-slate-900/30 border border-slate-800 rounded-xl p-5 flex flex-col gap-4">
+                    <h4 class="font-semibold text-slate-300 text-sm flex items-center gap-2 text-rose-400">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                        Error Distribution
+                    </h4>
+                    <div id="errors-distribution" class="flex flex-col gap-2.5 max-h-[220px] overflow-y-auto pr-1">
+                        <div class="text-slate-500 text-center py-6 text-xs">No errors recorded.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        </main>
+
+    </div>
+
+    <!-- Scripts -->
+    <script>
+        const queryForm = document.getElementById("query-form");
+        const queryInput = document.getElementById("query-input");
+        const runsList = document.getElementById("runs-list");
+        const eventLogs = document.getElementById("event-logs");
+        
+        let eventSource = null;
+        let selectedRunId = null;
+        let activeTab = 'visualizer';
+
+        async function switchTab(tab) {
+            activeTab = tab;
+            const visualizerBtn = document.getElementById("tab-visualizer");
+            const analyticsBtn = document.getElementById("tab-analytics");
+            const visualizerContent = document.getElementById("visualizer-content");
+            const analyticsContent = document.getElementById("analytics-content");
+
+            if (tab === 'visualizer') {
+                visualizerBtn.className = "pb-3 text-sm font-semibold border-b-2 border-blue-500 text-blue-400 transition";
+                analyticsBtn.className = "pb-3 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition";
+                visualizerContent.classList.remove("hidden");
+                analyticsContent.classList.add("hidden");
+            } else {
+                analyticsBtn.className = "pb-3 text-sm font-semibold border-b-2 border-blue-500 text-blue-400 transition";
+                visualizerBtn.className = "pb-3 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition";
+                visualizerContent.classList.add("hidden");
+                analyticsContent.classList.remove("hidden");
+                await loadAnalytics();
+            }
+        }
+
+        async function loadAnalytics() {
+            try {
+                const response = await fetch("/api/observability/metrics");
+                if (!response.ok) return;
+                const data = await response.json();
+                
+                document.getElementById("metric-total-runs").innerText = data.total_runs;
+                document.getElementById("metric-success-rate").innerText = `${data.success_rate}%`;
+                document.getElementById("metric-success-count").innerText = data.success_count;
+                document.getElementById("metric-avg-latency").innerText = `${data.average_latency.toFixed(2)}s`;
+                document.getElementById("metric-total-cost").innerText = `$${data.total_cost.toFixed(4)}`;
+                
+                const tableBody = document.getElementById("workflows-table-body");
+                tableBody.innerHTML = "";
+                
+                const wfs = Object.keys(data.workflows);
+                if (wfs.length === 0) {
+                    tableBody.innerHTML = `
+                        <tr>
+                            <td colspan="5" class="text-center py-6 text-slate-500">No workflow metrics to show.</td>
+                        </tr>
+                    `;
+                } else {
+                    wfs.forEach(wf => {
+                        const stats = data.workflows[wf];
+                        const row = document.createElement("tr");
+                        row.className = "border-b border-slate-800/40 hover:bg-slate-900/10 transition";
+                        row.innerHTML = `
+                            <td class="py-2.5 px-2 font-medium text-slate-300">${wf}</td>
+                            <td class="py-2.5 px-2 text-center text-slate-400">${stats.total_runs}</td>
+                            <td class="py-2.5 px-2 text-center">
+                                <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${
+                                    stats.success_rate >= 80 ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' :
+                                    stats.success_rate >= 50 ? 'text-amber-400 bg-amber-500/10 border-amber-500/20' :
+                                    'text-rose-400 bg-rose-500/10 border-rose-500/20'
+                                }">${stats.success_rate.toFixed(1)}%</span>
+                            </td>
+                            <td class="py-2.5 px-2 text-right text-amber-400 font-mono">$${stats.average_cost.toFixed(4)}</td>
+                            <td class="py-2.5 px-2 text-right text-slate-400 font-mono">${stats.average_latency.toFixed(2)}s</td>
+                        `;
+                        tableBody.appendChild(row);
+                    });
+                }
+                
+                const errContainer = document.getElementById("errors-distribution");
+                errContainer.innerHTML = "";
+                
+                if (data.errors.length === 0) {
+                    errContainer.innerHTML = `<div class="text-slate-500 text-center py-6 text-xs">No errors recorded.</div>`;
+                } else {
+                    data.errors.forEach(item => {
+                        const errDiv = document.createElement("div");
+                        errDiv.className = "flex justify-between items-start gap-3 bg-slate-900/40 border border-slate-800/80 rounded-lg p-2.5";
+                        errDiv.innerHTML = `
+                            <span class="text-[11px] text-rose-400 font-mono break-all flex-1">${item.error}</span>
+                            <span class="px-2 py-0.5 rounded bg-rose-500/10 border border-rose-500/20 text-rose-400 font-bold text-[10px]">${item.count}</span>
+                        `;
+                        errContainer.appendChild(errDiv);
+                    });
+                }
+            } catch (error) {
+                console.error("Failed to load analytics:", error);
+            }
+        }
+
+        async function loadRuns() {
+            try {
+                const response = await fetch("/api/workflows/runs");
+                const runs = await response.json();
+
+                
+                runsList.innerHTML = "";
+                
+                if (runs.length === 0) {
+                    runsList.innerHTML = '<div class="text-slate-500 text-xs text-center py-4">No historical runs.</div>';
+                    return;
+                }
+                
+                runs.forEach(run => {
+                    const runCard = document.createElement("div");
+                    runCard.className = `p-3 rounded-lg border text-left cursor-pointer transition ${
+                        selectedRunId === run.id 
+                            ? "bg-slate-900 border-blue-500/80 shadow-md shadow-blue-500/5" 
+                            : "bg-slate-900/40 border-slate-800 hover:border-slate-700 hover:bg-slate-900/20"
+                    }`;
+                    runCard.onclick = () => selectRun(run.id);
+                    
+                    let statusColor = "text-slate-400 bg-slate-850";
+                    if (run.status === "COMPLETED") statusColor = "text-emerald-400 bg-emerald-500/10 border-emerald-500/20";
+                    if (run.status === "FAILED") statusColor = "text-rose-400 bg-rose-500/10 border-rose-500/20";
+                    if (run.status === "RUNNING") statusColor = "text-blue-400 bg-blue-500/10 border-blue-500/20 animate-pulse";
+                    
+                    runCard.innerHTML = `
+                        <div class="flex justify-between items-start mb-1.5">
+                            <span class="text-xs font-mono font-medium text-slate-400">${run.id.slice(0, 8)}...</span>
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${statusColor}">${run.status}</span>
+                        </div>
+                        <p class="text-xs text-slate-200 line-clamp-1 mb-1 font-medium">${run.state.question || 'Untitled Query'}</p>
+                        <span class="text-[10px] text-slate-500">${new Date(run.created_at).toLocaleTimeString()}</span>
+                    `;
+                    runsList.appendChild(runCard);
+                });
+
+                if (activeTab === 'analytics') {
+                    loadAnalytics();
+                }
+            } catch (error) {
+                console.error("Failed to load runs:", error);
+            }
+        }
+
+        async function selectRun(runId) {
+            selectedRunId = runId;
+            document.querySelectorAll("#runs-list > div").forEach(card => card.classList.remove("border-blue-500/80", "bg-slate-900"));
+            loadRuns(); // Refresh highlights
+
+            // Stop any existing stream
+            if (eventSource) {
+                eventSource.close();
+                eventSource = null;
+            }
+
+            resetNodeVisuals();
+            document.getElementById("active-run-id").innerText = `Run ID: ${runId}`;
+            
+            // Load ledger details from API
+            try {
+                const response = await fetch(`/api/workflows/runs/${runId}`);
+                if (!response.ok) return;
+                const runData = await response.json();
+                
+                document.getElementById("active-status-badge").innerText = runData.status;
+                setNodeBadgeColors(runData.status);
+
+                eventLogs.innerHTML = "";
+                
+                // Replay events
+                runData.events.forEach(event => {
+                    renderLedgerEvent(event);
+                    updateNodeVisuals(event);
+                });
+
+                // Render Final Response if available
+                const finalResponseContainer = document.getElementById("final-response-container");
+                const finalResponseText = document.getElementById("final-response-text");
+                if (runData.final_response) {
+                    finalResponseText.innerText = runData.final_response;
+                    finalResponseContainer.classList.remove("hidden");
+                } else {
+                    finalResponseContainer.classList.add("hidden");
+                }
+
+                // If running, hook up real-time stream
+                if (runData.status === "RUNNING") {
+                    connectStream(runId);
+                }
+            } catch (error) {
+                console.error("Failed to fetch run details:", error);
+            }
+        }
+
+        function resetNodeVisuals() {
+            const nodes = ["analyzer", "retriever", "refiner", "generator", "auditor"];
+            nodes.forEach(id => {
+                const el = document.getElementById(`node-${id}`);
+                el.className = "w-64 border border-slate-800 bg-slate-900/60 rounded-xl p-3.5 flex items-center justify-between transition-all duration-300 shadow-md";
+                el.querySelector(".node-status").innerText = "Pending";
+                el.querySelector(".node-status").className = "node-status text-xs font-semibold text-slate-500";
+            });
+            document.getElementById("bypass-track").className = "border border-dashed border-slate-800 rounded-2xl p-4 flex flex-col items-center justify-center h-48 w-40 text-slate-600 transition-all duration-300 text-center gap-1.5 bg-slate-950/20";
+            document.getElementById("final-response-container").classList.add("hidden");
+        }
+
+        function setNodeBadgeColors(status) {
+            const el = document.getElementById("active-status-badge");
+            el.className = "px-2.5 py-1 rounded-md text-xs font-semibold border";
+            if (status === "COMPLETED") el.classList.add("bg-emerald-500/10", "border-emerald-500/20", "text-emerald-400");
+            else if (status === "FAILED") el.classList.add("bg-rose-500/10", "border-rose-500/20", "text-rose-400");
+            else if (status === "RUNNING") el.classList.add("bg-blue-500/10", "border-blue-500/20", "text-blue-400");
+            else el.classList.add("bg-slate-900", "border-slate-800", "text-slate-400");
+        }
+
+        function updateNodeVisuals(event) {
+            const nodeId = event.node_id;
+            const el = document.getElementById(`node-${nodeId}`);
+            if (!el) return;
+
+            const statusLabel = el.querySelector(".node-status");
+            
+            if (event.event_type === "node_started") {
+                el.className = "w-64 border border-blue-500/80 bg-slate-900 rounded-xl p-3.5 flex items-center justify-between transition-all duration-300 shadow-lg shadow-blue-500/5 ring-1 ring-blue-500/30";
+                statusLabel.innerText = "Running";
+                statusLabel.className = "node-status text-xs font-semibold text-blue-400 animate-pulse";
+                
+                // Show bypass track status if trap is detected at retriever/refiner start
+                if ((nodeId === "retriever" || nodeId === "refiner") && event.payload.inputs.is_trap === true) {
+                    document.getElementById("bypass-track").className = "border border-dashed border-amber-500/50 rounded-2xl p-4 flex flex-col items-center justify-center h-48 w-40 text-amber-400 transition-all duration-300 text-center gap-1.5 bg-amber-500/5 shadow-md shadow-amber-500/5";
+                }
+            } else if (event.event_type === "node_completed") {
+                el.className = "w-64 border border-emerald-500/60 bg-slate-900 rounded-xl p-3.5 flex items-center justify-between transition-all duration-300 shadow-md";
+                statusLabel.innerText = "Completed";
+                statusLabel.className = "node-status text-xs font-semibold text-emerald-400";
+            } else if (event.event_type === "error") {
+                el.className = "w-64 border border-rose-500/80 bg-slate-900 rounded-xl p-3.5 flex items-center justify-between transition-all duration-300 shadow-lg shadow-rose-500/5";
+                statusLabel.innerText = "Failed";
+                statusLabel.className = "node-status text-xs font-semibold text-rose-400";
+            }
+        }
+
+        function renderLedgerEvent(event) {
+            const eventDiv = document.createElement("div");
+            eventDiv.className = "bg-slate-900/80 border border-slate-800/80 rounded-lg p-3 text-left font-mono";
+            
+            let badgeClass = "text-slate-400 bg-slate-800";
+            if (event.event_type === "node_started") badgeClass = "text-blue-400 bg-blue-500/10";
+            if (event.event_type === "node_completed") badgeClass = "text-emerald-400 bg-emerald-500/10";
+            if (event.event_type === "error") badgeClass = "text-rose-400 bg-rose-500/10";
+            
+            const time = new Date(event.timestamp).toLocaleTimeString();
+            
+            eventDiv.innerHTML = `
+                <div class="flex justify-between items-center mb-1.5 border-b border-slate-800/50 pb-1.5 text-[10px]">
+                    <span class="font-bold uppercase tracking-wider text-slate-400">${event.node_id}</span>
+                    <div class="flex items-center gap-1.5">
+                        <span class="px-1.5 py-0.5 rounded font-bold ${badgeClass}">${event.event_type.toUpperCase()}</span>
+                        <span class="text-slate-500">${time}</span>
+                    </div>
+                </div>
+                <pre class="whitespace-pre-wrap text-[11px] leading-relaxed text-slate-300">${JSON.stringify(event.payload, null, 2)}</pre>
+            `;
+            eventLogs.appendChild(eventDiv);
+            eventLogs.scrollTop = eventLogs.scrollHeight;
+        }
+
+        function connectStream(runId) {
+            eventSource = new EventSource(`/api/workflows/runs/${runId}/stream`);
+            
+            eventSource.onmessage = function(event) {
+                if (event.data === "[DONE]") {
+                    eventSource.close();
+                    eventSource = null;
+                    loadRuns(); // Refresh statuses
+                    // Update main status badge to Completed or Failed based on DB reload
+                    setTimeout(() => selectRun(runId), 200);
+                    return;
+                }
+                
+                const eventData = JSON.parse(event.data);
+                renderLedgerEvent(eventData);
+                updateNodeVisuals(eventData);
+            };
+
+            eventSource.onerror = function() {
+                eventSource.close();
+                eventSource = null;
+            };
+        }
+
+        queryForm.onsubmit = async function(e) {
+            e.preventDefault();
+            const question = queryInput.value.trim();
+            if (!question) return;
+
+            try {
+                const response = await fetch("/api/workflows/run", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ question })
+                });
+                
+                const data = await response.json();
+                const runId = data.run_id;
+                
+                // Select and hook to live stream
+                selectRun(runId);
+            } catch (error) {
+                console.error("Failed to start workflow:", error);
+            }
+        };
+
+        // Initial Load
+        loadRuns();
+    </script>
+</body>
+</html>

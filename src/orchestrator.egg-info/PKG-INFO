@@ -1,0 +1,20 @@
+Metadata-Version: 2.4
+Name: orchestrator
+Version: 0.1.0
+Summary: A highly modular Agent Orchestrator Platform from first principles
+Requires-Python: >=3.10
+Description-Content-Type: text/markdown
+Requires-Dist: pydantic>=2.0.0
+Requires-Dist: pyyaml>=6.0
+Requires-Dist: httpx>=0.24.0
+Requires-Dist: fastapi>=0.100.0
+Requires-Dist: uvicorn>=0.22.0
+Requires-Dist: sqlalchemy>=2.0.0
+Provides-Extra: dev
+Requires-Dist: pytest>=7.0; extra == "dev"
+Requires-Dist: pytest-asyncio>=0.21.0; extra == "dev"
+
+# Agent Orchestrator Platform
+
+A production-ready, highly modular Agent Orchestrator Platform built from first principles in pure Python.
+This platform adheres to the Unix philosophy: flat, composable, single-responsibility blocks, with multi-agent workflows emerging from explicit wiring via a declarative Task Graph.
